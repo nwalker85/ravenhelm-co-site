@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Contact — Ravenhelm, LLC</title>
+<meta name="description" content="Business and diligence inquiries for Ravenhelm, LLC.">
+<link rel="icon" type="image/png" href="../assets/hrafngrima-interim.png">
+<link rel="stylesheet" href="../assets/site.css">
+<!--
+  INTAKE_ENDPOINT: live n8n webhook, workflow "ravenhelm-co-corporate-intake"
+  (n8n.ravenhelm.dev). CORS allows only https://ravenhelm.co
+  (see docs/intake-backend.md). Webhook → validate → HubSpot contact upsert
+  + note. Incomplete payloads return 400. On fetch failure after a valid
+  attempt, the submit handler falls back to mailto:inquiries@ravenhelm.co.
+-->
+</head>
+<body>
+<nav class="filing-nav"><span class="wm"><a href="/"><img class="brand-mark" src="../assets/hrafngrima-interim.png" alt="" aria-hidden="true">RAVENHELM</a></span>
+<ol>
+<li><span>01</span><a href="/structure/">Structure</a></li>
+<li><span>02</span><a href="/portfolio/">Portfolio</a></li>
+<li><span>03</span><a href="/contact/" aria-current="page">Contact</a></li>
+</ol></nav>
+<main>
+<section class="hero">
+<p class="section-label">03 · Contact</p>
+<h1 class="thesis">One register. State your business.</h1>
+<p class="sub">Engagements, partnerships, platform, and diligence requests file here. HubSpot is the system of record; mail is fallback only.</p>
+</section>
+<section class="intake-section" aria-label="Corporate intake">
+<form class="intake" action="mailto:inquiries@ravenhelm.co" method="post" enctype="text/plain" aria-label="Corporate contact intake">
+<div class="intake-field">
+<label for="name">Name</label>
+<input id="name" name="name" type="text" required autocomplete="name">
+</div>
+<div class="intake-field">
+<label for="reply_email">Reply email</label>
+<input id="reply_email" name="reply_email" type="email" required autocomplete="email">
+</div>
+<div class="intake-field">
+<label for="intent">Intent</label>
+<select id="intent" name="intent" required>
+<option value="">Select…</option>
+<option value="engagement">Engagement</option>
+<option value="partnership">Partnership</option>
+<option value="platform">Platform</option>
+<option value="diligence">Diligence materials</option>
+<option value="other">Other</option>
+</select>
+</div>
+<div class="intake-field">
+<label for="message">Message</label>
+<textarea id="message" name="message" required></textarea>
+</div>
+<button class="intake-submit" type="submit">File inquiry <span aria-hidden="true">→</span></button>
+</form>
+<p class="intake-note prose">Entity documents, insurance certificates, and references for diligence are provided under NDA. Prefer the form above with intent <span class="mono">Diligence materials</span>.</p>
+<p class="intake-note prose">If the register is unreachable after a valid attempt, the page falls back to <a href="mailto:inquiries@ravenhelm.co">inquiries@ravenhelm.co</a>.</p>
+</section>
+<div class="rail"><span>RAVENHELM, LLC</span><span>TEXAS SERIES LLC</span><span>SOS FILE NO. 806589727</span><span>FILED 2026-05-08</span></div>
+</main>
+<footer class="record-footer"><span>RAVENHELM, LLC · A TEXAS SERIES LIMITED LIABILITY COMPANY</span><span><a href="/privacy/">PRIVACY POLICY</a> · <a href="/terms/">TERMS OF SERVICE</a> · LAST REVIEWED 2026-09-25</span></footer>
+<script>
+(function () {
+  var INTAKE_ENDPOINT = "https://n8n.ravenhelm.dev/webhook/ravenhelm-co-corporate-intake";
+  var MAILTO_FALLBACK = "mailto:inquiries@ravenhelm.co";
+  var form = document.querySelector(".intake");
+  if (!form) return;
+
+  function mailtoFallback(fields) {
+    var body = [
+      "Name: " + fields.name,
+      "Intent: " + fields.intent,
+      "Message: " + fields.message,
+      "Reply to: " + fields.reply_email,
+      "Source: ravenhelm.co / corporate"
+    ].join("\n\n");
+    return MAILTO_FALLBACK + "?subject=" + encodeURIComponent("Corporate intake — " + fields.intent) +
+      "&body=" + encodeURIComponent(body);
+  }
+
+  form.addEventListener("submit", function (evt) {
+    evt.preventDefault();
+    if (!form.reportValidity()) return;
+
+    var submit = form.querySelector(".intake-submit");
+    var fields = {
+      name: (form.name.value || "").trim(),
+      reply_email: (form.reply_email.value || "").trim(),
+      intent: (form.intent.value || "").trim(),
+      message: (form.message.value || "").trim(),
+      source_property: "ravenhelm.co",
+      lane: "corporate"
+    };
+
+    form.name.value = fields.name;
+    form.reply_email.value = fields.reply_email;
+    form.message.value = fields.message;
+
+    if (!fields.name || !fields.reply_email || !fields.intent || !fields.message) {
+      form.reportValidity();
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fields.reply_email)) {
+      form.reply_email.setCustomValidity("Enter a valid email address.");
+      form.reply_email.reportValidity();
+      form.reply_email.setCustomValidity("");
+      return;
+    }
+
+    if (submit) {
+      submit.disabled = true;
+      submit.textContent = "Filing…";
+    }
+
+    fetch(INTAKE_ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(fields)
+    }).then(function (res) {
+      if (!res.ok) throw new Error("intake endpoint returned " + res.status);
+      var confirmation = document.createElement("p");
+      confirmation.className = "prose intake-confirm";
+      confirmation.textContent = "On the register. We will reply to the address you filed.";
+      form.replaceWith(confirmation);
+    }).catch(function () {
+      if (submit) {
+        submit.disabled = false;
+        submit.innerHTML = "File inquiry <span aria-hidden=\"true\">→</span>";
+      }
+      window.location.href = mailtoFallback(fields);
+    });
+  });
+})();
+</script>
+</body>
+</html>
